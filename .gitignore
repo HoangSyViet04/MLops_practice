@@ -1,0 +1,22 @@
+# Python & môi trường ảo
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Dữ liệu & báo cáo (không đưa lên Git)
+data/raw/*.parquet
+data/reference/*.parquet
+data/predictions/*.parquet
+reports/*.html
+
+# Model & MLflow local
+models/
+mlruns/
+mlartifacts/
+*.db
+
+# Biến môi trường & cache công cụ
+.env
+.pytest_cache/
+.ruff_cache/
