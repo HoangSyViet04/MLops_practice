@@ -1,0 +1,25 @@
+# Lấy image chính thức của Apache Airflow bản 2.10.4 kèm Python 3.11
+FROM apache/airflow:2.10.4-python3.11
+
+# Chuyển sang quyền root để cài thư viện hệ điều hành Linux
+USER root
+# LightGBM bắt buộc phải có thư viện C++ 'libgomp1' mới chạy được trên Linux
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# Chuyển lại về user 'airflow' (quy tắc an toàn của Airflow, không chạy pip bằng root)
+USER airflow
+# Cài các thư viện ML mà code trong src/ của bạn cần
+# Dùng 'mlflow-skinny' (bản client nhẹ) để không xung đột phiên bản sqlalchemy với Airflow
+RUN pip install --no-cache-dir \
+    "numpy==1.26.4" \
+    "pyarrow==18.1.0" \
+    "scikit-learn==1.5.2" \
+    "lightgbm==4.5.0" \
+    "pandera==0.20.4" \
+    "evidently==0.4.33" \
+    "mlflow-skinny==2.19.0" \
+    "pyyaml==6.0.2" \
+    "matplotlib==3.9.2"

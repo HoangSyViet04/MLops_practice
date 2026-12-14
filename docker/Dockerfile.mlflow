@@ -1,0 +1,13 @@
+# Lấy hệ điều hành Linux siêu nhẹ đã cài sẵn Python 3.11
+FROM python:3.11-slim
+
+# Cài 3 thư viện cần thiết để chạy MLflow Server và kết nối được tới Postgres
+# --no-cache-dir giúp không lưu file rác sau khi cài, làm image nhẹ hơn
+
+RUN pip install --no-cache-dir \
+    "mlflow==2.19.0" \
+    "psycopg2-binary==2.9.10" \
+    "sqlalchemy>=2.0,<2.1"
+
+# Khai báo container này sẽ mở cổng 5000 để bên ngoài gọi vào
+EXPOSE 5000

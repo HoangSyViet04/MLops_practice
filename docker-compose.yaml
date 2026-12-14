@@ -1,0 +1,113 @@
+# Khối cấu hình dùng chung cho cả 3 container Airflow (đỡ phải copy-paste lặp lại)
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: docker/Dockerfile.airflow
+  environment:
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor  # Chế độ chạy gọn nhẹ trên 1 máy (tiết kiệm RAM)
+    # Trỏ Airflow về database 'airflow' nằm trong container 'postgres'
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+    AIRFLOW__CORE__FERNET_KEY: ""
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"  # Tự bật sẵn DAG mới tạo
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"                # Tắt các DAG ví dụ cho giao diện sạch
+    PYTHONPATH: /opt/airflow                             # Để Python import được 'from src...'
+    # Bên trong mạng Docker, địa chỉ MLflow là 'http://mlflow:5000' (không phải localhost)
+    MLFLOW_TRACKING_URI: http://mlflow:5000
+  volumes:
+    # Ánh xạ các thư mục code và dữ liệu từ Windows vào trong container Airflow
+    - ./dags:/opt/airflow/dags
+    - ./src:/opt/airflow/src
+    - ./configs:/opt/airflow/configs
+    - ./data:/opt/airflow/data
+    - ./reports:/opt/airflow/reports
+  depends_on:
+    postgres:
+      condition: service_healthy
+    mlflow:
+      condition: service_started
+  networks:
+    - mlops-net
+
+services:
+  # --- DỊCH VỤ 1: CƠ SỞ DỮ LIỆU POSTGRES ---
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-airflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-airflow}
+      POSTGRES_DB: ${POSTGRES_DB:-airflow}
+    volumes:
+      - postgres-db-volume:/var/lib/postgresql/data
+      - ./docker/init-dbs.sql:/docker-entrypoint-initdb.d/init-dbs.sql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 5s
+      retries: 10
+    networks:
+      - mlops-net
+
+  # --- DỊCH VỤ 2: MÁY CHỦ MLFLOW ---
+  mlflow:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.mlflow
+    ports:
+      - "5000:5000"
+    command: >
+      mlflow server
+      --backend-store-uri postgresql+psycopg2://airflow:airflow@postgres:5432/mlflow
+      --artifacts-destination /mlflow/mlartifacts
+      --serve-artifacts
+      --host 0.0.0.0
+      --port 5000
+    volumes:
+      - ./mlartifacts:/mlflow/mlartifacts
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - mlops-net
+
+  # --- DỊCH VỤ 3: KHỞI TẠO DB & TÀI KHOẢN AIRFLOW (CHẠY 1 LẦN RỒI TẮT) ---
+  airflow-init:
+    <<: *airflow-common                 # Kế thừa toàn bộ cấu hình từ x-airflow-common
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate &&
+        airflow users create \
+          --username airflow \
+          --password airflow \
+          --firstname Admin \
+          --lastname User \
+          --role Admin \
+          --email admin@example.com || true
+    restart: "no"
+
+  # --- DỊCH VỤ 4: GIAO DIỆN WEB AIRFLOW ---
+  airflow-webserver:
+    <<: *airflow-common
+    command: webserver
+    ports:
+      - "8080:8080"                     # Mở cổng 8080 để truy cập http://localhost:8080
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully  # Chờ init xong mới bật web
+    restart: unless-stopped
+
+  # --- DỊCH VỤ 5: BỘ LẬP LỊCH CHẠY TASK AIRFLOW ---
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  postgres-db-volume:
+
+networks:
+  mlops-net:
+    driver: bridge
