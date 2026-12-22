@@ -65,6 +65,7 @@ python -m src.train --model-type lgbm --n-estimators 200 --learning-rate 0.05 --
 ```
 
 Truy cập giao diện quản lý:
+
 - **MLflow UI:** `http://localhost:5000`
 - **Airflow UI:** `http://localhost:8080` (tài khoản mặc định: `airflow` / `airflow`) → bật và Trigger DAG `monthly_churn_batch_pipeline` cho dữ liệu Tháng 2 (`month_02_batch.parquet`) hoặc Tháng 3 (`month_03_drift.parquet`).
 
@@ -86,4 +87,4 @@ python -m src.monitor                                               # Kiểm tra
 - [x] **Phase 2:** Quản lý thí nghiệm, Confusion Matrix & Model Registry (`@champion`) với MLflow
 - [x] **Phase 3:** Giám sát Data Drift & Prediction Drift bằng Evidently AI
 - [x] **Phase 4:** Điều phối luồng Batch tự động theo lịch bằng Apache Airflow & Docker Compose
-- [ ] **Phase 5:** Đóng gói FastAPI Real-time Serving, bộ test Pytest & GitHub Actions CI
+- [x] **Phase 5:** Đóng gói FastAPI Real-time Serving, bộ test Pytest & GitHub Actions CI

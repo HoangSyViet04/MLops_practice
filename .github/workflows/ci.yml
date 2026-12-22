@@ -1,0 +1,39 @@
+# Tên quy trình hiển thị trong tab Actions trên GitHub
+name: MLOps CI Pipeline
+
+# Tự động chạy mỗi khi có lệnh push hoặc tạo Pull Request vào nhánh master / main
+on:
+    push:
+        branches: [master,main]
+    pull_request:
+        branches: [master,main]
+
+jobs:
+    lint-and-test:
+        # Mượn 1 máy ảo Ubuntu mới nhất từ GitHub
+        runs-on: ubuntu-latest
+
+        steps:
+            # Bước 1: Kéo toàn bộ code của bạn từ repo về máy ảo
+            - name: Checkout repository
+              uses: actions/checkout@v4
+            # Bước 2: Cài Python 3.11 và bật cache pip để lần sau chạy nhanh hơn  
+            - name: Set up Python 3.11
+              uses: actions/setup-python@v5
+              with:
+                python-version: "3.11"
+                cache: "pip"
+            
+            # Bước 3: Cài toàn bộ thư viện ML, API và công cụ Test/Lint
+            - name: Install dependencies
+              run: |
+                python -m pip install --upgrade pip
+                pip install -r requirements-ml.txt -r requirements-api.txt -r requirements-dev.txt
+                
+            # Bước 4: Kiểm tra chuẩn code bằng Ruff    
+            - name: Run Ruff lint check
+              run: ruff check .
+
+            # Bước 5: Chạy toàn bộ bộ kiểm thử tự động Pytest
+            - name: Run Pytest suite
+              run: pytest -v 

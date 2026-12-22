@@ -1,7 +1,6 @@
 import argparse
 import pandas as pd
 import pandera as pa
-from pandera.typing import Series
 
 from src.config import load_config
 

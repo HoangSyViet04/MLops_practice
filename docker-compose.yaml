@@ -104,7 +104,23 @@ services:
       airflow-init:
         condition: service_completed_successfully
     restart: unless-stopped
-
+  
+  # -- DỊCH VỤ 6: FASTAPI REAL-TIME SERVING --
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    ports:
+      - "8000:8000"
+    environment:
+          # Trong mạng Docker, gọi container 'mlflow' thay vì localhost
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    depends_on:
+      mlflow:
+        condition: service_started
+    networks:
+      - mlops-net
+    restart: unless-stopped
 volumes:
   postgres-db-volume:
 
